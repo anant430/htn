@@ -5,8 +5,9 @@
 
 conn_t *conn_new(int fd) {
     conn_t *c = calloc(1, sizeof *c);
-    if (!c) return NULL;
-    c->fd    = fd;
+    if (!c)
+        return NULL;
+    c->fd = fd;
     c->state = CONN_READING;
     return c;
 }

@@ -14,7 +14,8 @@ int ev_make_signalfd(void) {
     sigaddset(&mask, SIGINT);
     sigaddset(&mask, SIGTERM);
     /* Block so signals are delivered via the fd, not the default handler. */
-    if (pthread_sigmask(SIG_BLOCK, &mask, NULL) != 0) return -1;
+    if (pthread_sigmask(SIG_BLOCK, &mask, NULL) != 0)
+        return -1;
     return signalfd(-1, &mask, SFD_NONBLOCK | SFD_CLOEXEC);
 }
 
@@ -34,14 +35,18 @@ int ev_eventfd_drain(int efd) {
 
 int ev_make_timerfd(unsigned interval_ms) {
     int tfd = timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK | TFD_CLOEXEC);
-    if (tfd < 0) return -1;
+    if (tfd < 0)
+        return -1;
     struct itimerspec its = {
-        .it_interval = { .tv_sec = interval_ms / 1000,
-                         .tv_nsec = (long)(interval_ms % 1000) * 1000000L },
-        .it_value    = { .tv_sec = interval_ms / 1000,
-                         .tv_nsec = (long)(interval_ms % 1000) * 1000000L },
+        .it_interval = {.tv_sec = interval_ms / 1000,
+                        .tv_nsec = (long)(interval_ms % 1000) * 1000000L},
+        .it_value = {.tv_sec = interval_ms / 1000,
+                     .tv_nsec = (long)(interval_ms % 1000) * 1000000L},
     };
-    if (timerfd_settime(tfd, 0, &its, NULL) < 0) { close(tfd); return -1; }
+    if (timerfd_settime(tfd, 0, &its, NULL) < 0) {
+        close(tfd);
+        return -1;
+    }
     return tfd;
 }
 

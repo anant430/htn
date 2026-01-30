@@ -1,22 +1,28 @@
-add_executable(test_net
-    vendor/munit.c
-    test_net.c
-)
-target_include_directories(test_net PRIVATE vendor)
-target_link_libraries(test_net PRIVATE htn_lib)
+# One munit binary per unit, registered with ctest. Keeping the suites
+# separate means a crash in one (they run real sockets and real threads)
+# still reports the others.
 
-# Munit itself has warnings we don't want to fight.
-target_compile_options(test_net PRIVATE
-    -Wno-conversion -Wno-shadow -Wno-format
-)
+# munit is vendored and has warnings we do not intend to fight.
+add_library(munit STATIC vendor/munit.c)
+target_include_directories(munit PUBLIC vendor)
+target_compile_options(munit PRIVATE -w)
 
-add_test(NAME test_net COMMAND test_net --no-fork)
+function(htn_test name)
+    add_executable(${name} ${name}.c)
+    target_link_libraries(${name} PRIVATE htn_lib munit)
+    target_compile_options(${name} PRIVATE -Wno-conversion -Wno-shadow -Wno-format)
+    add_test(NAME ${name} COMMAND ${name} --no-fork)
+    set_tests_properties(${name} PROPERTIES TIMEOUT 120)
+endfunction()
 
-add_executable(test_conn
-    vendor/munit.c
-    test_conn.c
-)
-target_include_directories(test_conn PRIVATE vendor)
-target_link_libraries(test_conn PRIVATE htn_lib)
-target_compile_options(test_conn PRIVATE -Wno-conversion -Wno-shadow -Wno-format)
-add_test(NAME test_conn COMMAND test_conn --no-fork)
+htn_test(test_net)
+htn_test(test_conn)
+htn_test(test_pool)
+htn_test(test_events)
+htn_test(test_framer)
+htn_test(test_proto)
+htn_test(test_spsc)
+htn_test(test_hdr)
+htn_test(test_logring)
+htn_test(test_admin)
+htn_test(test_server)

@@ -7,6 +7,12 @@
  * Returns fd on success, -1 on failure (errno preserved). */
 int net_make_listen_socket(uint16_t port);
 
+/* Like net_make_listen_socket but also sets SO_REUSEPORT, so every worker
+ * can bind the same port and the kernel hashes incoming connections across
+ * the listeners. Socket is created non-blocking + close-on-exec.
+ * Returns fd on success, -1 on failure (errno preserved). */
+int net_make_reuseport_socket(uint16_t port);
+
 /* Disable Nagle on an accepted connection fd. Best-effort. */
 void net_set_nodelay(int fd);
 

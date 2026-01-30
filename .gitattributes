@@ -1,0 +1,8 @@
+# Normalise to LF in the repo. The build and the test scripts run on Linux;
+# a CRLF that survives a Windows checkout breaks shell scripts outright.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.pdf binary
+*.ico binary

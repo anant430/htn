@@ -1,7 +1,8 @@
-#include "munit.h"
 #include "htn/net.h"
+#include "munit.h"
 
 #include <arpa/inet.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
@@ -16,7 +17,8 @@ static uint16_t port_of(int fd) {
 }
 
 static MunitResult test_listen_ephemeral(const MunitParameter params[], void *fixture) {
-    (void)params; (void)fixture;
+    (void)params;
+    (void)fixture;
     int fd = net_make_listen_socket(0);
     munit_assert_int(fd, >=, 0);
     munit_assert_uint16(port_of(fd), >, 0);
@@ -25,7 +27,8 @@ static MunitResult test_listen_ephemeral(const MunitParameter params[], void *fi
 }
 
 static MunitResult test_listen_conflict(const MunitParameter params[], void *fixture) {
-    (void)params; (void)fixture;
+    (void)params;
+    (void)fixture;
     int a = net_make_listen_socket(0);
     munit_assert_int(a, >=, 0);
     uint16_t p = port_of(a);
@@ -37,7 +40,8 @@ static MunitResult test_listen_conflict(const MunitParameter params[], void *fix
 
 /* net_set_nonblocking must actually set O_NONBLOCK. */
 static MunitResult test_nonblocking_flag(const MunitParameter params[], void *fixture) {
-    (void)params; (void)fixture;
+    (void)params;
+    (void)fixture;
     int fd = net_make_listen_socket(0);
     munit_assert_int(fd, >=, 0);
     munit_assert_int(net_set_nonblocking(fd), ==, 0);
@@ -49,7 +53,8 @@ static MunitResult test_nonblocking_flag(const MunitParameter params[], void *fi
 
 /* A nonblocking accept on an idle listener returns EAGAIN, not a hang. */
 static MunitResult test_accept_eagain(const MunitParameter params[], void *fixture) {
-    (void)params; (void)fixture;
+    (void)params;
+    (void)fixture;
     int fd = net_make_listen_socket(0);
     munit_assert_int(fd, >=, 0);
     munit_assert_int(net_set_nonblocking(fd), ==, 0);
@@ -61,16 +66,14 @@ static MunitResult test_accept_eagain(const MunitParameter params[], void *fixtu
 }
 
 static MunitTest tests[] = {
-    { "/listen_ephemeral", test_listen_ephemeral, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
-    { "/listen_conflict",  test_listen_conflict,  NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
-    { "/nonblocking_flag", test_nonblocking_flag, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
-    { "/accept_eagain",    test_accept_eagain,    NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
-    { NULL, NULL, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
+    {"/listen_ephemeral", test_listen_ephemeral, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
+    {"/listen_conflict", test_listen_conflict, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
+    {"/nonblocking_flag", test_nonblocking_flag, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
+    {"/accept_eagain", test_accept_eagain, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
+    {NULL, NULL, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
 };
 
-static const MunitSuite suite = {
-    "/net", tests, NULL, 1, MUNIT_SUITE_OPTION_NONE
-};
+static const MunitSuite suite = {"/net", tests, NULL, 1, MUNIT_SUITE_OPTION_NONE};
 
 int main(int argc, char *argv[]) {
     return munit_suite_main(&suite, NULL, argc, argv);

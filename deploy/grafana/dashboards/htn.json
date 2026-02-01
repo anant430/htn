@@ -1,38 +1,152 @@
 {
+  "uid": "htn-server",
   "title": "HTN Server",
-  "uid": "htn-main",
+  "tags": ["htn", "epoll", "c11"],
+  "timezone": "browser",
   "schemaVersion": 39,
-  "time": { "from": "now-15m", "to": "now" },
+  "version": 2,
   "refresh": "5s",
+  "time": { "from": "now-15m", "to": "now" },
+  "templating": { "list": [] },
   "panels": [
     {
-      "type": "timeseries", "title": "Requests/sec",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
-      "targets": [ { "expr": "rate(htn_requests_total[1m])", "legendFormat": "rps" } ]
-    },
-    {
-      "type": "timeseries", "title": "Latency (s)",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "id": 1,
+      "type": "stat",
+      "title": "Throughput",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "options": { "colorMode": "value", "graphMode": "area", "textMode": "auto" },
+      "fieldConfig": {
+        "defaults": { "unit": "reqps", "decimals": 0, "color": { "mode": "fixed", "fixedColor": "green" } },
+        "overrides": []
+      },
       "targets": [
-        { "expr": "htn_request_latency_seconds{quantile=\"0.5\"}",  "legendFormat": "p50" },
-        { "expr": "htn_request_latency_seconds{quantile=\"0.99\"}", "legendFormat": "p99" },
-        { "expr": "htn_request_latency_seconds{quantile=\"0.999\"}","legendFormat": "p99.9" }
+        { "expr": "sum(rate(htn_requests_total[1m]))", "legendFormat": "req/s", "refId": "A" }
       ]
     },
     {
-      "type": "timeseries", "title": "Connections",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "id": 2,
+      "type": "stat",
+      "title": "Active connections",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "options": { "colorMode": "value", "graphMode": "area" },
+      "fieldConfig": { "defaults": { "unit": "short", "decimals": 0 }, "overrides": [] },
+      "targets": [{ "expr": "sum(htn_connections_active)", "legendFormat": "active", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Server-side p99",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "options": { "colorMode": "value", "graphMode": "area" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.0002 },
+              { "color": "red", "value": 0.001 }
+            ]
+          }
+        },
+        "overrides": []
+      },
       "targets": [
-        { "expr": "rate(htn_connections_accepted_total[1m])", "legendFormat": "accept/s" },
-        { "expr": "rate(htn_connections_closed_total[1m])",   "legendFormat": "close/s" }
+        { "expr": "htn_request_latency_seconds{quantile=\"0.99\"}", "legendFormat": "p99", "refId": "A" }
       ]
     },
     {
-      "type": "timeseries", "title": "Throughput (bytes/s)",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "id": 4,
+      "type": "stat",
+      "title": "Uptime",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "options": { "colorMode": "none", "graphMode": "none" },
+      "fieldConfig": { "defaults": { "unit": "s", "decimals": 0 }, "overrides": [] },
+      "targets": [{ "expr": "htn_uptime_seconds", "legendFormat": "uptime", "refId": "A" }]
+    },
+
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Requests/sec",
+      "description": "Protocol frames answered per second, summed across workers.",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "fieldConfig": {
+        "defaults": { "unit": "reqps", "custom": { "fillOpacity": 12, "lineWidth": 2 } },
+        "overrides": []
+      },
       "targets": [
-        { "expr": "rate(htn_bytes_in_total[1m])",  "legendFormat": "in" },
-        { "expr": "rate(htn_bytes_out_total[1m])", "legendFormat": "out" }
+        { "expr": "sum(rate(htn_requests_total[1m]))", "legendFormat": "req/s", "refId": "A" }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Server-side latency",
+      "description": "Event dequeue to response queued. This is the cost the server controls; client-observed latency additionally includes queueing and network stack time.",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": { "fillOpacity": 0, "lineWidth": 2, "scaleDistribution": { "type": "log", "log": 10 } }
+        },
+        "overrides": []
+      },
+      "targets": [
+        { "expr": "htn_request_latency_seconds{quantile=\"0.5\"}", "legendFormat": "p50", "refId": "A" },
+        { "expr": "htn_request_latency_seconds{quantile=\"0.9\"}", "legendFormat": "p90", "refId": "B" },
+        { "expr": "htn_request_latency_seconds{quantile=\"0.99\"}", "legendFormat": "p99", "refId": "C" },
+        { "expr": "htn_request_latency_seconds{quantile=\"0.999\"}", "legendFormat": "p99.9", "refId": "D" },
+        { "expr": "htn_request_latency_seconds_max", "legendFormat": "max", "refId": "E" }
+      ]
+    },
+
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Connections",
+      "description": "Accept and close rates should track each other. A persistent gap is a leaked pool slot.",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "fieldConfig": {
+        "defaults": { "unit": "cps", "custom": { "fillOpacity": 10, "lineWidth": 2 } },
+        "overrides": []
+      },
+      "targets": [
+        { "expr": "sum(rate(htn_connections_accepted_total[1m]))", "legendFormat": "accepted/s", "refId": "A" },
+        { "expr": "sum(rate(htn_connections_closed_total[1m]))", "legendFormat": "closed/s", "refId": "B" },
+        { "expr": "sum(htn_connections_active)", "legendFormat": "active", "refId": "C" }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Throughput (bytes/s)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "fieldConfig": {
+        "defaults": { "unit": "Bps", "custom": { "fillOpacity": 10, "lineWidth": 2 } },
+        "overrides": []
+      },
+      "targets": [
+        { "expr": "sum(rate(htn_bytes_in_total[1m]))", "legendFormat": "in", "refId": "A" },
+        { "expr": "sum(rate(htn_bytes_out_total[1m]))", "legendFormat": "out", "refId": "B" }
+      ]
+    },
+
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Errors and dropped log records",
+      "description": "Errors are protocol violations and I/O failures. Dropped log records mean the async log ring filled - deliberate back-pressure relief, but sustained dropping means the drain thread is behind.",
+      "gridPos": { "h": 7, "w": 24, "x": 0, "y": 20 },
+      "fieldConfig": {
+        "defaults": { "unit": "short", "custom": { "fillOpacity": 15, "lineWidth": 2 } },
+        "overrides": []
+      },
+      "targets": [
+        { "expr": "sum(rate(htn_errors_total[1m]))", "legendFormat": "errors/s", "refId": "A" },
+        { "expr": "sum(rate(htn_log_records_dropped_total[1m]))", "legendFormat": "log drops/s", "refId": "B" }
       ]
     }
   ]

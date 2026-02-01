@@ -1,10 +1,73 @@
 groups:
   - name: htn.rules
     rules:
+      # Thresholds are set from measured behaviour (see bench/README.md), not
+      # from round numbers. Server-side p99 sits near 7us under load, so 200us
+      # is ~25x headroom: quiet in normal operation, loud when something has
+      # genuinely changed.
       - alert: HTNHighP99
-        expr: htn_request_latency_seconds{quantile="0.99"} > 0.002
-        for: 1m
+        expr: htn_request_latency_seconds{quantile="0.99"} > 0.0002
+        for: 2m
         labels: { severity: warning }
         annotations:
-          summary: "HTN p99 latency above 2ms"
-          description: "p99 = {{ $value }}s for over 1 minute."
+          summary: "HTN server-side p99 above 200us"
+          description: "p99 = {{ $value }}s for over 2 minutes (baseline ~7us)."
+
+      - alert: HTNHighP999
+        expr: htn_request_latency_seconds{quantile="0.999"} > 0.005
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: "HTN server-side p99.9 above 5ms"
+          description: "p99.9 = {{ $value }}s. Tail latency is degrading."
+
+      # Errors are protocol violations and I/O failures. A trickle is normal
+      # on the public internet; a sustained rate is not.
+      - alert: HTNErrorRate
+        expr: rate(htn_errors_total[5m]) > 10
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "HTN error rate above 10/s"
+          description: "{{ $value }} errors/s over 5 minutes."
+
+      # Connections accepted but never closed means slots are leaking out of
+      # the pool. Left alone this ends in accept() failing outright.
+      - alert: HTNConnectionLeak
+        expr: |
+          (htn_connections_accepted_total - htn_connections_closed_total) > 0
+          and
+          deriv(htn_connections_active[15m]) > 0.05
+        for: 15m
+        labels: { severity: critical }
+        annotations:
+          summary: "HTN active connections growing without bound"
+          description: "Active = {{ $value }} and still climbing. Suspect a leaked pool slot."
+
+      # The log ring drops rather than blocks, which is the right trade -- but
+      # sustained dropping means the drain thread is not keeping up.
+      - alert: HTNLogRecordsDropped
+        expr: rate(htn_log_records_dropped_total[5m]) > 100
+        for: 5m
+        labels: { severity: info }
+        annotations:
+          summary: "HTN dropping log records"
+          description: "{{ $value }} records/s dropped. The log drain thread is behind."
+
+      - alert: HTNDown
+        expr: up{job="htn"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "HTN is not being scraped"
+          description: "The admin endpoint has been unreachable for 1 minute."
+
+      # A server that is up but serving nothing is a different failure from a
+      # server that is down, and the two need different responses.
+      - alert: HTNNoTraffic
+        expr: rate(htn_requests_total[10m]) == 0
+        for: 10m
+        labels: { severity: info }
+        annotations:
+          summary: "HTN has served no requests for 10 minutes"
+          description: "Process is up and scraping fine but handling no traffic."

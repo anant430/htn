@@ -1,0 +1,57 @@
+# Helgrind does not model C11 relaxed atomics: every lock-free push/pop and
+# every relaxed metrics counter looks like an unsynchronised access to it.
+# Those paths are covered by ThreadSanitizer instead, which does understand
+# the memory model. Suppressing them here keeps the remaining Helgrind
+# output meaningful (pthread misuse, lock-order inversion) rather than
+# drowning it in known-good lock-free code.
+
+{
+   spsc-ring-relaxed-atomics
+   Helgrind:Race
+   fun:spsc_push
+}
+{
+   spsc-ring-relaxed-atomics-pop
+   Helgrind:Race
+   fun:spsc_pop
+}
+{
+   spsc-ring-relaxed-atomics-peek
+   Helgrind:Race
+   fun:spsc_peek
+}
+{
+   spsc-ring-relaxed-atomics-full
+   Helgrind:Race
+   fun:spsc_full
+}
+{
+   logring-producer-slot
+   Helgrind:Race
+   fun:logring_post
+}
+{
+   logring-consumer-slot
+   Helgrind:Race
+   fun:logring_drain
+}
+{
+   hdr-relaxed-counters
+   Helgrind:Race
+   fun:hdr_record
+}
+{
+   hdr-relaxed-merge
+   Helgrind:Race
+   fun:hdr_merge
+}
+{
+   hdr-relaxed-percentile
+   Helgrind:Race
+   fun:hdr_percentile
+}
+{
+   worker-relaxed-metrics
+   Helgrind:Race
+   fun:bump
+}

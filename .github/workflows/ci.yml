@@ -6,55 +6,163 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  gcc-debug:
+  # Two compilers x two build types. Debug catches ordinary bugs; Asan
+  # (AddressSanitizer + UBSan) catches the ones that only show up as
+  # corruption later.
+  build-and-test:
+    name: ${{ matrix.cc }} / ${{ matrix.build_type }}
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+        build_type: [Debug, Asan]
     steps:
       - uses: actions/checkout@v4
       - name: Install toolchain
-        run: sudo apt-get update && sudo apt-get install -y gcc-13 cmake ninja-build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build ${{ matrix.cc }}
       - name: Configure
-        run: CC=gcc-13 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+        run: CC=${{ matrix.cc }} cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
       - name: Build
         run: cmake --build build
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
-  gcc-asan:
+  # The share-nothing claim is only worth making if something checks it.
+  thread-sanitizer:
+    name: ThreadSanitizer
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Install toolchain
-        run: sudo apt-get update && sudo apt-get install -y gcc-13 cmake ninja-build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build gcc util-linux
       - name: Configure
-        run: CC=gcc-13 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Asan
+        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Tsan
       - name: Build
         run: cmake --build build
-      - name: Test
-        run: ctest --test-dir build --output-on-failure
+      # TSan's shadow mapping needs more ASLR entropy than recent kernels
+      # leave it, so the mapping fails outright. Lower the entropy if we can,
+      # and disable randomisation per-process either way.
+      - name: Test under TSan
+        run: |
+          sudo sysctl -w vm.mmap_rnd_bits=28 || true
+          status=0
+          for t in build/tests/test_*; do
+            [ -x "$t" ] || continue
+            echo "== $(basename "$t") =="
+            setarch "$(uname -m)" -R "$t" --no-fork || status=1
+          done
+          exit $status
 
-  clang-debug:
+  # Helgrind models pthreads rather than the C11 memory model, so it catches
+  # a different class of bug than TSan (and needs the lock-free paths
+  # suppressed -- see deploy/helgrind.supp).
+  helgrind:
+    name: Helgrind
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Install toolchain
-        run: sudo apt-get update && sudo apt-get install -y clang-17 cmake ninja-build
-      - name: Configure
-        run: CC=clang-17 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build gcc valgrind
       - name: Build
-        run: cmake --build build
-      - name: Test
-        run: ctest --test-dir build --output-on-failure
+        run: |
+          cmake -B build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build-debug
+      - name: Helgrind
+        run: BUILD_DIR=build-debug ./scripts/helgrind.sh
 
-  clang-asan:
+  # A release build that never gets run is a release build that does not
+  # work. This one starts the server, drives real traffic through it, abuses
+  # it, and checks the metrics endpoint agrees with what happened.
+  smoke:
+    name: Release smoke
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Install toolchain
-        run: sudo apt-get update && sudo apt-get install -y clang-17 cmake ninja-build
-      - name: Configure
-        run: CC=clang-17 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Asan
-      - name: Build
-        run: cmake --build build
-      - name: Test
-        run: ctest --test-dir build --output-on-failure
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build gcc curl python3
+      - name: Build release
+        run: |
+          cmake -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DHTN_NATIVE=OFF
+          cmake --build build-release
+      - name: SPSC microbenchmark
+        run: ./build-release/bench_spsc
+      - name: Start server
+        run: |
+          ./build-release/htn 4 --pool 2048 > /tmp/htn.log 2>&1 &
+          echo $! > /tmp/htn.pid
+          for i in $(seq 1 50); do
+            curl -sf localhost:9101/healthz && break
+            sleep 0.2
+          done
+      - name: Readiness and metrics
+        run: |
+          curl -sf localhost:9101/ready
+          curl -sf localhost:9101/metrics | grep -q htn_requests_total
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:9101/nope)" = 404
+      - name: Load
+        run: ./build-release/htn_load 127.0.0.1 9100 200 20000 5 4
+      - name: Chaos
+        run: python3 scripts/chaos.py
+      - name: Assert the server survived and counted correctly
+        run: |
+          curl -sf localhost:9101/healthz
+          REQ=$(curl -s localhost:9101/metrics | awk '/^htn_requests_total /{print $2}')
+          ACTIVE=$(curl -s localhost:9101/metrics | awk '/^htn_connections_active /{print $2}')
+          echo "requests=$REQ active=$ACTIVE"
+          test "$REQ" -gt 50000
+          test "$ACTIVE" -eq 0          # every connection returned to its pool
+      - name: Clean shutdown
+        run: |
+          kill -INT "$(cat /tmp/htn.pid)"
+          for i in $(seq 1 50); do
+            kill -0 "$(cat /tmp/htn.pid)" 2>/dev/null || break
+            sleep 0.2
+          done
+          grep -q "shutdown clean" /tmp/htn.log
+      - name: Server log
+        if: always()
+        run: tail -20 /tmp/htn.log
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t htn:ci .
+      - name: Run and health-check
+        run: |
+          docker run -d --name htn-ci -p 9100:9100 -p 9101:9101 htn:ci
+          for i in $(seq 1 60); do
+            curl -sf localhost:9101/healthz && break
+            sleep 0.5
+          done
+          curl -sf localhost:9101/metrics | grep -q htn_build_info
+          docker rm -f htn-ci
+
+  format:
+    name: clang-format
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install clang-format
+        run: sudo apt-get update && sudo apt-get install -y clang-format
+      - name: Check formatting
+        run: |
+          find src include tests bench -type f \( -name '*.c' -o -name '*.h' \) \
+            -not -path '*/vendor/*' -print0 \
+            | xargs -0 clang-format --dry-run --Werror

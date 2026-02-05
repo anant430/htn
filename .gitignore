@@ -1,12 +1,36 @@
+# build output
 build/
 build-*/
 *.o
 *.a
 *.so
-.cache/
 compile_commands.json
+.cache/
+
+# editors
 .vscode/
 .idea/
+*.swp
+
+# profiling / benchmark scratch
 *.log
 perf.data*
 flamegraph.svg
+bench/soak.csv
+
+# local helper scripts (not part of the project)
+.gccbuild.sh
+.ci-local.sh
+.runtests.sh
+.smoke.sh
+.bench.sh
+.saturate.sh
+.finalbench.sh
+.verify.sh
+.tsanreport.sh
+
+# personal documents - never commit these to a public repo
+*.pdf
+
+# reference material downloaded for the profile README, not part of htn
+ridash2005-main/

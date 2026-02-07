@@ -1,8 +1,6 @@
 <div align="center">
 
-# ⚡ HTN
-
-### High-Throughput Network Server
+# ⚡ HTN — High-Throughput Network Server
 
 **A multithreaded, share-nothing epoll TCP server in C11 — one worker per core, zero locks on the hot path, zero malloc in steady state.**
 

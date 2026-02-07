@@ -299,7 +299,8 @@ src/            worker.c (epoll loop, data path) · pool.c · framer.c · spsc.c
 include/htn/    public headers; spsc.h carries the hot inline path
 tests/          11 munit suites, including end-to-end test_server.c
 bench/          htn_load.c (open-loop, CO-corrected) · bench_spsc.c · results.csv
-scripts/        build · test · tsan · helgrind · wrk2 · bench-matrix · soak · chaos
+scripts/        build · test · tsan · helgrind · wrk2 · bench-matrix · soak
+                flamegraph · chaos · htn-client
 deploy/         prometheus rules · grafana dashboard · helgrind suppressions
 docs/           architecture.md · protocol.md
 ```

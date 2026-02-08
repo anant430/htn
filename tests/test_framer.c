@@ -29,7 +29,7 @@ static MunitResult test_whole_frame(const MunitParameter p[], void *f) {
     return MUNIT_OK;
 }
 
-/* Feed the SAME frame one byte at a time — the split-read torture test. */
+/* Feed the SAME frame one byte at a time: the split-read torture test. */
 static MunitResult test_byte_by_byte(const MunitParameter p[], void *f) {
     (void)p;
     (void)f;

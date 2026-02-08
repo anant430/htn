@@ -54,7 +54,7 @@ void worker_destroy(worker_t *w);
 /* Pin the calling thread to a single CPU core. Returns 0 / -1. */
 int worker_pin_to_core(int core);
 
-/* Event handlers — exposed so the integration tests can drive them. */
+/* Event handlers, exposed so the integration tests can drive them. */
 void worker_accept_all(worker_t *w);
 void worker_handle_client(worker_t *w, conn_t *c, uint32_t events);
 

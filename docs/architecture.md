@@ -69,7 +69,7 @@ counts:
 
 - **Edge-triggered** reports a transition, so the handler *must* read until
   `EAGAIN`. Stop early and the remaining bytes are stranded until the peer
-  sends more — a hang, not an error.
+  sends more, which is a hang rather than an error.
 - **`EPOLLONESHOT`** disarms the fd once it fires. It cannot be reported again
   until the owning worker re-arms it, which is what makes single ownership a
   guarantee rather than a convention. Every path out of the handler must
@@ -82,8 +82,8 @@ and one extra accept wakeup is cheap.
 ## Connection pool: no malloc in steady state
 
 `conn_pool_t` is one `calloc` of `capacity × sizeof(conn_t)` at startup, with
-the free list threaded through a `next` pointer that lives *inside* `conn_t`
-— no side table, no allocation to track an allocation.
+the free list threaded through a `next` pointer that lives *inside* `conn_t`:
+no side table, no allocation to track an allocation.
 
 - acquire = pop the head, zero the slot, `O(1)`
 - release = push onto the head, `O(1)`
@@ -93,8 +93,8 @@ bytes, no stale framer state, and the cost lands on the accept path instead of
 the close path.
 
 Exhaustion returns `NULL` and the server closes the incoming connection
-immediately. Shedding load at the door is honest; queueing it is how a server
-turns a spike into an outage.
+immediately. Queueing an overload is how a server turns a spike into an
+outage, so it sheds instead.
 
 ## Metrics without a lock
 
@@ -104,14 +104,13 @@ loops). Neither is necessary here, because each histogram and each counter has
 **exactly one writer**.
 
 With a single writer, a relaxed load followed by a relaxed store *is* a correct
-increment — no `lock xadd`, no cache-line ping-pong. Using `_Atomic` with
+increment, with no `lock xadd` and no cache-line ping-pong. Using `_Atomic` with
 `memory_order_relaxed` rather than a plain `uint64_t` costs nothing on x86 and
 buys two things: it is well-defined under the C11 memory model, and
 ThreadSanitizer stops reporting it as a race, so the remaining reports are all
 real.
 
-Readers get a slightly stale snapshot. For a metrics endpoint that is exactly
-the right trade.
+Readers get a slightly stale snapshot, which is what a metrics endpoint wants.
 
 ## The SPSC ring, and what it is actually for
 
@@ -121,11 +120,11 @@ blocking log line stalls every connection that worker owns.
 So each worker formats into a preallocated slot in its own ring and pushes a
 pointer. A single drain thread does the I/O. The ring is:
 
-- **wait-free on both sides** — no CAS, no retry loop
-- **one acquire/release pair per side** — the producer's release store to
+- **wait-free on both sides**: no CAS, no retry loop
+- **one acquire/release pair per side**: the producer's release store to
   `head` publishes the slot write; the consumer's release store to `tail`
   publishes that the slot is free
-- **cache-line separated** — `head` and `tail` are `alignas(64)` so the
+- **cache-line separated**: `head` and `tail` are `alignas(64)` so the
   producer's store never invalidates the line the consumer is reading
 
 The consumer is deliberately two-phase (`peek` then `commit`) rather than a
@@ -147,7 +146,7 @@ so the mask is inherited and signals arrive *only* on a `signalfd`. No worker is
 ever interrupted mid-syscall, and there is no async-signal-safety problem
 because no signal handler runs at all.
 
-The main thread parks on `epoll_wait` with an infinite timeout — zero CPU while
+The main thread parks on `epoll_wait` with an infinite timeout, so it uses zero CPU while
 the server runs. On a signal it:
 
 1. flips `/ready` to 503, so a load balancer stops routing before anything is
@@ -158,14 +157,14 @@ the server runs. On a signal it:
 
 ## Latency: two numbers, deliberately
 
-`/metrics` reports **server-side handling latency** — event dequeue to response
+`/metrics` reports **server-side handling latency**, meaning event dequeue to response
 queued. `bench/htn_load` reports **client-observed end-to-end latency** with
 coordinated-omission correction.
 
-They differ by orders of magnitude (µs versus ms) and both are true. The gap is
-queueing delay, scheduler latency and network stack time. Reporting only the
-first would flatter the server; reporting only the second would hide where the
-time actually goes. See [bench/README.md](../bench/README.md).
+They differ by orders of magnitude (µs versus ms). The gap is queueing delay,
+scheduler latency and network stack time. The first number isolates server
+cost; the second shows what a client experiences. See
+[bench/README.md](../bench/README.md).
 
 ## Source map
 

@@ -10,7 +10,7 @@
  * One contiguous calloc at startup, then O(1) acquire/release by pushing and
  * popping the free-list through the `next` pointer already inside conn_t.
  * The steady state does zero malloc/free, so there is no allocator lock, no
- * fragmentation, and no tail latency from an unlucky brk()/mmap() — the
+ * fragmentation, and no tail latency from an unlucky brk()/mmap(). The
  * arena is also per-worker, so two workers never touch the same cache line.
  *
  * All operations are called from the owning worker thread. `in_use` is a

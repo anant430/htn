@@ -1,7 +1,7 @@
 # Benchmarks
 
 Every number in this repo comes from `scripts/bench-matrix.sh` and lands in
-[`results.csv`](results.csv). Nothing here is estimated.
+[`results.csv`](results.csv).
 
 ## Environment
 
@@ -16,7 +16,7 @@ Every number in this repo comes from `scripts/bench-matrix.sh` and lands in
 **The load generator shares the CPU with the server.** That is the single most
 important caveat on this page. Client-observed tail latency includes the
 client's own scheduling delay, so the millisecond-scale p99 numbers below are
-pessimistic — on separate hosts they would be lower. The server-side numbers
+pessimistic; on separate hosts they would be lower. The server-side numbers
 are unaffected.
 
 ## Headline
@@ -57,7 +57,7 @@ Pushed past 200K at 1200 connections:
 | 12 | 400,000 | 393,760 | 1,812 ms |
 | 12 | 600,000 | 431,385 | 4,563 ms |
 
-Throughput plateaus near 430K req/s and latency goes vertical — the signature
+Throughput plateaus near 430K req/s and latency goes vertical, the signature
 of a saturated queue. Note the scaling: at 300K, four workers collapse to
 2.8 s p99 while twelve hold 36 ms.
 
@@ -70,15 +70,16 @@ you change the code.
 **Client-observed** (`htn_load`) measures intended send time → reply received,
 which includes queueing, scheduler delay and the kernel network stack.
 
-They differ by roughly 1000×. Both are honest; quoting only one is not.
+They differ by roughly 1000×. Each measures a different thing, so both are
+reported.
 
 ## Coordinated omission
 
 `htn_load` is open-loop. It holds a fixed schedule and measures latency from
 when a request was *due* to be sent, not when it actually went out.
 
-This matters more than it sounds. A closed-loop client — send, wait for the
-reply, send again — automatically slows down when the server slows down, so
+This matters more than it sounds. A closed-loop client (send, wait for the
+reply, send again) automatically slows down when the server slows down, so
 the queue never builds and the tail never appears. Reported p99s from such
 clients can be off by orders of magnitude. The correction here is the one
 [wrk2](https://github.com/giltene/wrk2) applies, for the same reason.
@@ -101,7 +102,7 @@ WORKERS="8 12" CONNS="1200" RATES="100000 200000" ./scripts/bench-matrix.sh
 ## A note on wrk2
 
 `wrk2` speaks HTTP; HTN's data plane is a binary protocol. `scripts/wrk2.sh`
-therefore points wrk2 at the admin endpoint — a real measurement (it is the
+therefore points wrk2 at the admin endpoint. That is a real measurement (it is the
 path Prometheus scrapes, and a metrics endpoint that stalls under load takes
 your observability down with it), but not the data-plane number. Binary
 protocol throughput comes from `htn_load`, which applies the same

@@ -29,6 +29,6 @@ typedef struct conn {
 } conn_t;
 
 /* Heap-allocated connection (day 3/4 single-threaded path and unit tests).
- * The multithreaded server uses conn_pool_t instead — see pool.h. */
+ * The multithreaded server uses conn_pool_t instead; see pool.h. */
 conn_t *conn_new(int fd);
 void conn_free(conn_t *c);

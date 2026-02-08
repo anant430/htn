@@ -1,7 +1,7 @@
 #include "htn/hdr.h"
 
 /* Relaxed accessors. Every histogram has exactly one writer, so a plain
- * load/store pair is a correct increment — no atomic RMW needed, which
+ * load/store pair is a correct increment, with no atomic RMW needed, which
  * keeps hdr_record at a couple of instructions on the hot path. */
 static inline uint64_t ld(const _Atomic uint64_t *p) {
     return atomic_load_explicit(p, memory_order_relaxed);

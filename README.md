@@ -1,8 +1,8 @@
 <div align="center">
 
-# ⚡ HTN — High-Throughput Network Server
+# ⚡ HTN: High-Throughput Network Server
 
-**A multithreaded, share-nothing epoll TCP server in C11 — one worker per core, zero locks on the hot path, zero malloc in steady state.**
+**A multithreaded, share-nothing epoll TCP server in C11. One worker per core, zero locks on the hot path, zero malloc in steady state.**
 
 [![CI](https://github.com/kksahu444/htn/actions/workflows/ci.yml/badge.svg)](https://github.com/kksahu444/htn/actions/workflows/ci.yml)
 [![C11](https://img.shields.io/badge/C-11-00599C?logo=c&logoColor=white)](CMakeLists.txt)
@@ -30,10 +30,11 @@
 Most "fast server" projects are a single `epoll_wait` loop with a thread pool bolted on,
 benchmarked by a closed-loop client that hides its own tail latency. This one is built the
 other way round: every design choice is one a production server actually has to make, and
-every number on this page comes from a run you can reproduce with one command.
+every number on this page comes from a run you can reproduce with one command
+(`scripts/bench-matrix.sh`).
 
 **200,000 requests/second across 1200 concurrent connections, zero errors, 7.7 µs server-side
-p99** — measured on a 12-core laptop with the load generator sharing the same CPU.
+p99**, measured on a 12-core laptop with the load generator sharing the same CPU.
 
 ---
 
@@ -41,12 +42,12 @@ p99** — measured on a 12-core laptop with the load generator sharing the same 
 
 | | |
 |---|---|
-| 🧵 **Share-nothing workers** | `SO_REUSEPORT` gives every worker its own listening socket. No shared accept queue, no lock, no hand-off — a connection is born on the worker that owns it for life. |
+| 🧵 **Share-nothing workers** | `SO_REUSEPORT` gives every worker its own listening socket. No shared accept queue, no lock, no hand-off. A connection is born on the worker that owns it for life. |
 | 🚫 **Zero malloc in steady state** | One arena at startup, free list threaded through the connection struct itself. `O(1)` acquire and release, no allocator lock, no fragmentation. |
 | 🔓 **Lock-free everywhere it counts** | Wait-free SPSC ring for async logging (**130M ops/s, 7.6 ns/op**), relaxed-atomic metrics with a single writer per counter. No mutex on any hot path. |
 | 📐 **Split-read-proof framing** | A two-state framer that survives a header arriving one byte at a time, several frames in one read, and every boundary in between. |
 | 📊 **Real observability** | HDR histograms merged lock-free into a Prometheus endpoint, Grafana dashboard, and seven alert rules with thresholds set from measured behaviour. |
-| ✅ **Verified, not asserted** | 41 tests over 11 suites — including end-to-end tests through real sockets — clean under ASan, UBSan, ThreadSanitizer *and* Helgrind, on gcc and clang, every push. |
+| ✅ **Verified, not asserted** | 41 tests over 11 suites, including end-to-end tests through real sockets, clean under ASan, UBSan, ThreadSanitizer *and* Helgrind, on gcc and clang, every push. |
 
 ---
 
@@ -73,7 +74,7 @@ flowchart TB
     MAIN["main thread<br/>signalfd, parked"] -.->|eventfd| W0
 ```
 
-Solid arrows are the data path. Dotted arrows are everything that is *not* — no worker ever
+Solid arrows are the data path. Dotted arrows are everything that is *not*. No worker ever
 waits on another worker, on the logger, or on a metrics scrape.
 
 Full walkthrough of the reasoning: **[docs/architecture.md](docs/architecture.md)**.
@@ -136,7 +137,7 @@ The load generator shares the CPU with the server, so client-side tails are **pe
 | **1200** | **200,000** | **199,993** | **0.262 ms** | **8.39 ms** | **3.1 µs** | **7.7 µs** |
 
 Every target up to 200K was met to within 0.01%, with zero protocol or I/O errors across
-1.6M requests per run. Throughput plateaus near **430K req/s**, where latency goes vertical —
+1.6M requests per run. Throughput plateaus near **430K req/s**, where latency goes vertical:
 the signature of a saturated queue.
 
 Worker scaling at 300K req/s, 1200 connections:
@@ -149,10 +150,9 @@ Worker scaling at 300K req/s, 1200 connections:
 
 **Two latency numbers, deliberately.** Server-side measures event dequeue → response queued;
 client-side measures intended send time → reply received, which includes queueing, scheduler
-delay and the kernel network stack. They differ by ~1000×. Both are honest; quoting only one
-is not.
+delay and the kernel network stack. They differ by ~1000×. Each measures a different thing, so both are reported.
 
-The load generator is **open-loop with coordinated-omission correction** — latency is measured
+The load generator is **open-loop with coordinated-omission correction**. Latency is measured
 from when a request was *due*, not when it went out. A closed-loop client slows down exactly
 when the server does, so the queue never builds and the tail never appears; reported p99s from
 such clients can be off by orders of magnitude. Same correction [wrk2](https://github.com/giltene/wrk2)
@@ -176,34 +176,34 @@ The interesting part of this project is the trade-offs, not the syscalls.
 <tr><th width="26%">Decision</th><th>Reasoning</th></tr>
 
 <tr><td><b><code>SO_REUSEPORT</code> over a shared accept loop</b></td>
-<td>One accepting thread handing connections to a pool means a queue, and a queue means a lock contended by every accept. With <code>SO_REUSEPORT</code> the kernel hashes each connection's 4-tuple to exactly one listener — no shared queue, no lock, no hand-off. <b>Cost:</b> balancing is by hash, not by load; a worker that draws several heavy long-lived connections cannot shed them.</td></tr>
+<td>One accepting thread handing connections to a pool means a queue, and a queue means a lock contended by every accept. With <code>SO_REUSEPORT</code> the kernel hashes each connection's 4-tuple to exactly one listener: no shared queue, no lock, no hand-off. <b>Cost:</b> balancing is by hash, not by load; a worker that draws several heavy long-lived connections cannot shed them.</td></tr>
 
 <tr><td><b>Edge-triggered + <code>EPOLLONESHOT</code></b></td>
-<td><code>EPOLLONESHOT</code> disarms an fd once it fires — it cannot be reported again until the owning worker re-arms it. That is what turns single ownership from a convention into a guarantee. <b>Cost:</b> every path out of the handler must re-arm or close; there is no third option. The listening socket stays level-triggered so a connection arriving mid-drain re-notifies instead of being stranded.</td></tr>
+<td><code>EPOLLONESHOT</code> disarms an fd once it fires, so it cannot be reported again until the owning worker re-arms it. That is what turns single ownership from a convention into a guarantee. <b>Cost:</b> every path out of the handler must re-arm or close; there is no third option. The listening socket stays level-triggered so a connection arriving mid-drain re-notifies instead of being stranded.</td></tr>
 
 <tr><td><b>Arena + intrusive free list</b></td>
-<td>The free-list pointer lives inside <code>conn_t</code>, so tracking a free slot costs nothing extra. Slots are zeroed on <i>acquire</i>, not release — no stale rx bytes, no stale framer state, and the cost lands on the accept path rather than the close path.</td></tr>
+<td>The free-list pointer lives inside <code>conn_t</code>, so tracking a free slot costs nothing extra. Slots are zeroed on <i>acquire</i>, not release, so there are no stale rx bytes, no stale framer state, and the cost lands on the accept path rather than the close path.</td></tr>
 
 <tr><td><b>Shed on pool exhaustion</b></td>
-<td>Exhaustion returns <code>NULL</code> and the connection is closed immediately. Queueing an overload is how a server turns a traffic spike into an outage; refusing at the door is honest and keeps served requests fast.</td></tr>
+<td>Exhaustion returns <code>NULL</code> and the connection is closed immediately. Queueing an overload is how a server turns a traffic spike into an outage; refusing at the door keeps the requests it does serve fast.</td></tr>
 
 <tr><td><b>Relaxed atomics, no lock, for metrics</b></td>
-<td>Each histogram and counter has exactly one writer, so a relaxed load followed by a relaxed store <i>is</i> a correct increment — no <code>lock xadd</code>, no cache-line ping-pong. Using <code>_Atomic</code> instead of plain <code>uint64_t</code> costs nothing on x86 and buys two things: it is well-defined under the C11 memory model, and TSan stops reporting it, so every remaining report is real. <b>Cost:</b> readers see a slightly stale snapshot — exactly right for a metrics endpoint.</td></tr>
+<td>Each histogram and counter has exactly one writer, so a relaxed load followed by a relaxed store <i>is</i> a correct increment, with no <code>lock xadd</code>, no cache-line ping-pong. Using <code>_Atomic</code> instead of plain <code>uint64_t</code> costs nothing on x86 and buys two things: it is well-defined under the C11 memory model, and TSan stops reporting it, so every remaining report is real. <b>Cost:</b> readers see a slightly stale snapshot, which is what a metrics endpoint wants.</td></tr>
 
 <tr><td><b>SPSC ring for logging, not for work</b></td>
-<td>A worker must never call <code>write(2)</code> or take a stdio lock on the hot path: one blocking log line stalls every connection that worker owns. So each worker formats into its own preallocated slot and a single drain thread does the I/O. The consumer is two-phase (<code>peek</code>/<code>commit</code>) rather than a single <code>pop</code> — a plain pop would advance <code>tail</code> before reading the record, letting the producer overwrite it mid-read.</td></tr>
+<td>A worker must never call <code>write(2)</code> or take a stdio lock on the hot path: one blocking log line stalls every connection that worker owns. So each worker formats into its own preallocated slot and a single drain thread does the I/O. The consumer is two-phase (<code>peek</code>/<code>commit</code>) rather than a single <code>pop</code>, because a plain pop would advance <code>tail</code> before reading the record, letting the producer overwrite it mid-read.</td></tr>
 
 <tr><td><b>Drop log records under pressure</b></td>
-<td>A full ring drops and <i>counts</i> (<code>htn_log_records_dropped_total</code>). Losing a log line is strictly better than adding latency to request handling — and the counter makes the loss visible rather than silent.</td></tr>
+<td>A full ring drops and <i>counts</i> (<code>htn_log_records_dropped_total</code>). Losing a log line is strictly better than adding latency to request handling, and and the counter makes the loss visible rather than silent.</td></tr>
 
 <tr><td><b><code>signalfd</code> instead of a signal handler</b></td>
 <td>Signals are blocked in the main thread before any worker spawns, so the mask is inherited and delivery happens only on an fd. No worker is interrupted mid-syscall, and there is no async-signal-safety problem because no handler ever runs.</td></tr>
 
 <tr><td><b>Fixed-bucket HDR histogram</b></td>
-<td>Constant <i>relative</i> precision (~6%) across ten orders of magnitude at fixed memory. p99.9 of a microsecond distribution and p50 of a second-scale one both resolve without unbounded storage. <b>Cost:</b> values are bucket lower bounds, so percentiles carry that ~6% error — stated rather than hidden.</td></tr>
+<td>Constant <i>relative</i> precision (~6%) across ten orders of magnitude at fixed memory. p99.9 of a microsecond distribution and p50 of a second-scale one both resolve without unbounded storage. <b>Cost:</b> values are bucket lower bounds, so percentiles carry that ~6% error, stated rather than hidden.</td></tr>
 
 <tr><td><b>Both TSan <i>and</i> Helgrind in CI</b></td>
-<td>They disagree by design. TSan instruments at compile time and reasons about the C11 memory model, so it understands relaxed atomics. Helgrind works on the binary and models pthreads, so it catches lock-order inversion and API misuse that TSan cannot — but flags the lock-free ring as a race. Those specific paths are suppressed (<a href="deploy/helgrind.supp">deploy/helgrind.supp</a>) so the rest of its output stays meaningful.</td></tr>
+<td>They disagree by design. TSan instruments at compile time and reasons about the C11 memory model, so it understands relaxed atomics. Helgrind works on the binary and models pthreads, so it catches lock-order inversion and API misuse that TSan cannot, but flags the lock-free ring as a race. Those specific paths are suppressed (<a href="deploy/helgrind.supp">deploy/helgrind.supp</a>) so the rest of its output stays meaningful.</td></tr>
 </table>
 
 ---
@@ -221,10 +221,10 @@ The interesting part of this project is the trade-offs, not the syscalls.
 
 | Type | Value | Payload | Meaning |
 |---|---|---|---|
-| `PING` | 1 | — | liveness probe |
-| `PONG` | 2 | — | reply to `PING` |
-| `ECHO` | 3 | 0–8192 B | payload returned unchanged |
-| `ERROR` | 255 | — | protocol violation; close follows |
+| `PING` | 1 | none | liveness probe |
+| `PONG` | 2 | none | reply to `PING` |
+| `ECHO` | 3 | 0-8192 B | payload returned unchanged |
+| `ERROR` | 255 | none | protocol violation; close follows |
 
 Big-endian so a hex dump reads left to right in field order, and every host agrees regardless
 of its own byte order. Clients may pipeline freely; responses come back in request order.
@@ -235,7 +235,7 @@ Full specification: **[docs/protocol.md](docs/protocol.md)**
 
 ## Observability
 
-`GET :9101/metrics` — Prometheus text exposition:
+`GET :9101/metrics` returns the Prometheus text exposition:
 
 | Metric | Type | |
 |---|---|---|
@@ -248,12 +248,12 @@ Full specification: **[docs/protocol.md](docs/protocol.md)**
 | `htn_request_latency_seconds{quantile}` | summary | p50 / p90 / p99 / p99.9, merged from every worker |
 | `htn_uptime_seconds`, `htn_workers`, `htn_build_info` | gauge | build and lifecycle metadata |
 
-`GET :9101/healthz` — liveness. `GET :9101/ready` — readiness, which flips to `200` only after
+`GET :9101/healthz` is liveness. `GET :9101/ready` is readiness, which flips to `200` only after
 every worker is running and back to `503` at the first sign of shutdown, so a load balancer
 drains before anything is torn down.
 
 Seven alert rules ship in [`deploy/prometheus/rules.yml`](deploy/prometheus/rules.yml), with
-thresholds set from measured behaviour rather than round numbers — including a connection-leak
+thresholds set from measured behaviour rather than round numbers, including a connection-leak
 rule that fires on the *derivative* of active connections, not a fixed ceiling.
 
 ---
@@ -270,7 +270,7 @@ python3 scripts/chaos.py     # adversarial client
 
 | Suite | Covers |
 |---|---|
-| `test_server` | **end-to-end through real sockets**: ping/pong, echo, one-byte-at-a-time splits, pipelining, bad magic, unknown type, 64 concurrent clients across 4 workers, abrupt RST — asserting no pool slot leaks |
+| `test_server` | **end-to-end through real sockets**: ping/pong, echo, one-byte-at-a-time splits, pipelining, bad magic, unknown type, 64 concurrent clients across 4 workers, abrupt RST, all asserting no pool slot leaks |
 | `test_framer` | split-read torture at every boundary |
 | `test_proto` | header pinned against a literal wire image, not against itself |
 | `test_spsc` | FIFO order under 2M concurrent items |
@@ -279,7 +279,7 @@ python3 scripts/chaos.py     # adversarial client
 | `test_admin` | exposition format + live HTTP surface |
 | `test_hdr`, `test_net`, `test_conn`, `test_events` | unit-level |
 
-`scripts/chaos.py` attacks the running server on purpose — byte-dribbled frames, half-close,
+`scripts/chaos.py` attacks the running server on purpose: byte-dribbled frames, half-close,
 `SO_LINGER` RST mid-frame, a header claiming a 10 MB payload, random bytes, 200 stalled
 slowloris connections, a 500-connection flood. The server survives all of it.
 
@@ -318,7 +318,7 @@ Stated plainly, because a project that claims none is not being measured hard en
 - **Benchmarks are single-host.** The load generator shares the CPU with the server, so
   client-side tails are pessimistic and the ~430K req/s ceiling is partly the client's.
 - **Numbers are from one machine.** A 12-core i5-1235U laptop under WSL2. Reproduce on your
-  own hardware before trusting them — that is what `scripts/bench-matrix.sh` is for.
+  own hardware before trusting them. That is what `scripts/bench-matrix.sh` is for.
 - **Percentiles carry ~6% error** by construction of the fixed-bucket histogram.
 - **The echo/ping workload is deliberately trivial**, which isolates server overhead from
   application work. A real handler would shift the picture.

@@ -26,7 +26,7 @@ static void close_conn(int epfd, conn_t *c) {
     conn_free(c);
 }
 
-/* Drain the accept queue completely — mandatory with edge-triggered. */
+/* Drain the accept queue completely: mandatory with edge-triggered. */
 static void accept_new(int epfd, int lfd) {
     for (;;) {
         int cfd = accept(lfd, NULL, NULL);
@@ -136,7 +136,7 @@ static void handle_client(int epfd, conn_t *c, uint32_t ev) {
         }
     }
 
-    /* Re-arm EPOLLONESHOT — the non-negotiable step. */
+    /* Re-arm EPOLLONESHOT: the non-negotiable step. */
     uint32_t rw = EPOLLIN;
     if (want_out)
         rw |= EPOLLOUT;

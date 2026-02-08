@@ -15,7 +15,7 @@
  * and does the actual I/O.
  *
  * The ring is bounded, so under a log storm the producer drops records and
- * counts them rather than blocking — losing log lines is strictly better
+ * counts them rather than blocking: losing log lines is strictly better
  * than adding latency to request handling. */
 
 #define LOGREC_SZ 192u /* bytes per record, including the NUL */

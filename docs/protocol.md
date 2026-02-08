@@ -1,7 +1,7 @@
 # HTN wire protocol v1
 
 A deliberately small binary protocol. It exists to make the framing problem
-real — a length-prefixed frame that TCP is free to split anywhere — without
+real, using a length-prefixed frame that TCP is free to split anywhere, without
 dragging in the parsing surface of HTTP.
 
 ## Frame layout
@@ -39,12 +39,12 @@ written, and every host agrees regardless of its own byte order.
 |---------|-------|-----------------|-----------|--------------------------------------|
 | `PING`  | 1     | client → server | empty     | liveness probe                       |
 | `PONG`  | 2     | server → client | empty     | reply to `PING`                      |
-| `ECHO`  | 3     | both            | 0–8192 B  | server returns the payload unchanged |
+| `ECHO`  | 3     | both            | 0-8192 B  | server returns the payload unchanged |
 | `ERROR` | 255   | server → client | empty     | protocol violation; close follows    |
 
 ## Validation
 
-A header is rejected — `ERROR` is sent and the connection is closed — when:
+A header is rejected, meaning `ERROR` is sent and the connection is closed, when:
 
 - `magic != 0x4854`
 - `version != 1`
@@ -65,8 +65,8 @@ TCP is a byte stream. It offers no guarantee that one `write()` becomes one
 - several complete frames delivered in a single read
 - a complete frame followed by the first two bytes of the next one
 
-The framer (`src/framer.c`) is a two-state machine — `NEED_HEADER`,
-`NEED_PAYLOAD` — that accumulates into per-connection storage and returns
+The framer (`src/framer.c`) is a two-state machine (`NEED_HEADER`,
+`NEED_PAYLOAD`) that accumulates into per-connection storage and returns
 `FRAME_READY` only when a whole frame is present. It is driven by
 `tests/test_framer.c` at every split boundary, and end-to-end over real
 sockets by `tests/test_server.c` (`/split_reads`, `/pipelined`).
@@ -107,5 +107,5 @@ Server replies with the same frame back:
 
 `scripts/htn-client.py` speaks the protocol in ~50 lines of Python and is the
 quickest way to poke a running server by hand. `scripts/chaos.py` speaks it
-badly on purpose — truncated headers, absurd lengths, random bytes, RST
-mid-frame — which is the more useful of the two.
+badly on purpose: truncated headers, absurd lengths, random bytes, RST
+mid-frame. That is the more useful of the two.

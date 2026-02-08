@@ -5,7 +5,7 @@ All notable changes to this project. Format loosely follows
 
 ## v1.1.0
 
-Completed the multithreaded path. Days 8–11 had shipped their source files but
+Completed the multithreaded path. Days 8 to 11 had shipped their source files but
 were never wired into the build, so everything after day 7 was unreachable: the
 per-worker accept and data path did not exist, the admin server was never
 started, and `CMakeLists.txt` still compiled three files. This release makes the
@@ -23,14 +23,14 @@ whole thing real, and verifies it.
 - **Two-phase SPSC consumer** (`spsc_peek` / `spsc_commit`): holds a slot until
   the consumer has finished reading through the pointer, which a single `pop`
   cannot do safely.
-- **`tests/test_server.c`** — end-to-end suite through real sockets: ping/pong,
+- **`tests/test_server.c`**: an end-to-end suite through real sockets: ping/pong,
   echo, one-byte-at-a-time splits, pipelining, bad magic, unknown type, 64
   concurrent clients across 4 workers, abrupt RST, all asserting no pool slots
   leak.
 - **`tests/test_proto.c`**, **`tests/test_logring.c`**; `test_admin.c` extended
   to cover the live HTTP surface.
 - **CPU pinning** wired into worker startup (`--no-pin` to disable).
-- **Admin server started by `main`** — `/metrics`, `/healthz`, `/ready` were
+- **Admin server started by `main`**. `/metrics`, `/healthz`, `/ready` were
   implemented but never running. `/ready` now flips last on startup and first on
   shutdown.
 - **New metrics**: `htn_connections_active`, `htn_errors_total`,
@@ -70,7 +70,7 @@ whole thing real, and verifies it.
 - Sources formatted with the repo's own `.clang-format`.
 
 ### Fixed
-- `CMakeLists.txt` compiled only `log.c`, `net.c` and `server.c` — every file
+- `CMakeLists.txt` compiled only `log.c`, `net.c` and `server.c`, so every file
   from day 3 onward was excluded from the build.
 - `tests/CMakeLists.txt` registered 2 of the 11 test suites.
 - `server.h` declared `server_run(int)` while `server.c` defined
@@ -94,12 +94,12 @@ whole thing real, and verifies it.
 
 First release. 15-day build:
 
-- Days 1–2: toolchain, logging, blocking echo baseline
-- Days 3–4: level- then edge-triggered epoll, non-blocking I/O
+- Days 1-2: toolchain, logging, blocking echo baseline
+- Days 3-4: level- then edge-triggered epoll, non-blocking I/O
 - Day 5: binary wire protocol + split-read-proof framer
 - Day 6: zero-malloc connection pool (arena + free-list)
 - Day 7: signalfd/eventfd/timerfd, race-free shutdown
-- Days 8–9: SO_REUSEPORT share-nothing workers, CPU pinning, lock-free SPSC ring
+- Days 8-9: SO_REUSEPORT share-nothing workers, CPU pinning, lock-free SPSC ring
 - Day 10: per-worker HDR-histogram metrics
 - Day 11: admin HTTP /metrics, /healthz, /ready (Prometheus format)
 - Day 12: chaos client + ASan/UBSan/TSan hardening

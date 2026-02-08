@@ -1,4 +1,4 @@
-# HTN Server — resume bullets
+# HTN Server: resume bullets
 
 Every claim below maps to something in the repo you can run. Numbers are
 measured on a 12-core i5-1235U with the load generator on the same host; the
@@ -12,7 +12,7 @@ full matrix is in [`bench/results.csv`](../bench/results.csv).
   `EPOLLONESHOT` single-ownership.
 - Eliminated steady-state `malloc` with a per-worker arena and an O(1) intrusive
   free list, framing an 8-byte binary protocol across arbitrary partial TCP
-  reads — verified byte by byte, end to end, over real sockets.
+  reads, verified byte by byte, end to end, over real sockets.
 - Designed a **wait-free SPSC ring (130M ops/s, 7.6 ns/op)** with cache-line
   separated indexes and a two-phase consumer, moving all logging off the hot
   path so no worker ever issues `write(2)` while handling requests.
@@ -36,11 +36,11 @@ full matrix is in [`bench/results.csv`](../bench/results.csv).
 | TSan / Helgrind clean | `.github/workflows/ci.yml`, `scripts/tsan.sh`, `scripts/helgrind.sh` |
 | 41 tests, 11 suites | `tests/`, `ctest --test-dir build` |
 
-## Honest caveats
+## Caveats
 
 Worth knowing before anyone asks about them in an interview:
 
-- Benchmarks are single-host — the load generator competes with the server for
+- Benchmarks are single-host, so the load generator competes with the server for
   CPU, so client-side tails are pessimistic and the ~430K req/s ceiling is
   partly the client's.
 - `SO_REUSEPORT` balances by 4-tuple hash, not by load, so a worker cannot shed

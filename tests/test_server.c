@@ -6,6 +6,7 @@
 #include "htn/proto.h"
 #include "htn/worker.h"
 #include "munit.h"
+#include "test_scale.h"
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -292,8 +293,9 @@ static MunitResult test_unknown_type_is_rejected(const MunitParameter p[], void 
 
 /* Many concurrent connections across every worker: SO_REUSEPORT sharding,
  * the per-worker pools and the accept loop under real fan-out. */
-#define CLIENTS 64
-#define PER_CLIENT 25
+#define CLIENTS_FULL 64ul
+#define PER_CLIENT_FULL 25ul
+static unsigned long g_clients, g_per_client;
 
 typedef struct {
     uint16_t port;
@@ -305,7 +307,7 @@ static void *client_thread(void *arg) {
     int fd = dial(ca->port);
     uint8_t req[HTN_HDR_SIZE], rsp[HTN_HDR_SIZE];
     build(req, HTN_PING, NULL);
-    for (int i = 0; i < PER_CLIENT; ++i) {
+    for (unsigned long i = 0; i < g_per_client; ++i) {
         send_all(fd, req, HTN_HDR_SIZE);
         if (recv_exact(fd, rsp, HTN_HDR_SIZE) != HTN_HDR_SIZE) {
             close(fd);
@@ -326,24 +328,26 @@ static MunitResult test_many_clients(const MunitParameter p[], void *f) {
     (void)p;
     (void)f;
     srv_t s;
+    g_clients = htn_test_iters(CLIENTS_FULL);
+    g_per_client = htn_test_iters(PER_CLIENT_FULL);
     srv_start(&s, 6);
 
-    pthread_t th[CLIENTS];
-    cl_arg args[CLIENTS];
-    for (int i = 0; i < CLIENTS; ++i) {
+    pthread_t th[CLIENTS_FULL];
+    cl_arg args[CLIENTS_FULL];
+    for (unsigned long i = 0; i < g_clients; ++i) {
         args[i].port = s.port;
         args[i].ok = 0;
         pthread_create(&th[i], NULL, client_thread, &args[i]);
     }
-    int ok = 0;
-    for (int i = 0; i < CLIENTS; ++i) {
+    unsigned long ok = 0;
+    for (unsigned long i = 0; i < g_clients; ++i) {
         pthread_join(th[i], NULL);
-        ok += args[i].ok;
+        ok += (unsigned long)args[i].ok;
     }
-    munit_assert_int(ok, ==, CLIENTS);
+    munit_assert_ulong(ok, ==, g_clients);
 
     /* Every request the clients saw answered is one the workers counted. */
-    munit_assert_uint64(srv_requests(&s), ==, (uint64_t)CLIENTS * PER_CLIENT);
+    munit_assert_uint64(srv_requests(&s), ==, (uint64_t)g_clients * g_per_client);
 
     /* And every connection was returned to its pool, not leaked. */
     munit_assert_size(wait_for_drain(&s, 5000), ==, 0);

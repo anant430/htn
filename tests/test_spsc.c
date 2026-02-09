@@ -1,5 +1,6 @@
 #include "htn/spsc.h"
 #include "munit.h"
+#include "test_scale.h"
 
 #include <pthread.h>
 #include <stdint.h>
@@ -31,11 +32,12 @@ static MunitResult test_reject_non_pow2(const MunitParameter p[], void *f) {
     return MUNIT_OK;
 }
 
-#define STRESS (2u * 1000u * 1000u)
+#define STRESS_FULL (2ul * 1000ul * 1000ul)
+static unsigned long g_stress;
 static spsc_t sq;
 static void *stress_producer(void *arg) {
     (void)arg;
-    for (uintptr_t i = 1; i <= STRESS; ++i)
+    for (uintptr_t i = 1; i <= (uintptr_t)g_stress; ++i)
         while (!spsc_push(&sq, (void *)i))
             ;
     return NULL;
@@ -43,13 +45,14 @@ static void *stress_producer(void *arg) {
 static MunitResult test_threaded(const MunitParameter p[], void *f) {
     (void)p;
     (void)f;
+    g_stress = htn_test_iters(STRESS_FULL);
     munit_assert_int(spsc_init(&sq, 1024), ==, 0);
     pthread_t prod;
     pthread_create(&prod, NULL, stress_producer, NULL);
     uintptr_t expect = 1;
     void *item;
     uint64_t got = 0;
-    while (got < STRESS) {
+    while (got < g_stress) {
         if (spsc_pop(&sq, &item)) {
             munit_assert_ullong((unsigned long long)(uintptr_t)item, ==,
                                 (unsigned long long)expect); /* FIFO order */

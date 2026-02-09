@@ -69,6 +69,9 @@ jobs:
   helgrind:
     name: Helgrind
     runs-on: ubuntu-24.04
+    # Valgrind is slow enough that a runaway loop can burn hours of CI before
+    # anyone notices. Fail loudly instead.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Install toolchain
@@ -80,7 +83,9 @@ jobs:
           cmake -B build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug
           cmake --build build-debug
       - name: Helgrind
-        run: BUILD_DIR=build-debug ./scripts/helgrind.sh
+        # The stress suites cap their loops under instrumentation; see
+        # tests/test_scale.h.
+        run: BUILD_DIR=build-debug HTN_TEST_ITERS=20000 ./scripts/helgrind.sh
 
   # A release build that never gets run is a release build that does not
   # work. This one starts the server, drives real traffic through it, abuses

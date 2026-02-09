@@ -1,5 +1,6 @@
 #include "htn/logring.h"
 #include "munit.h"
+#include "test_scale.h"
 
 #include <pthread.h>
 #include <stdio.h>
@@ -87,13 +88,14 @@ static MunitResult test_truncates_long_records(const MunitParameter p[], void *f
     return MUNIT_OK;
 }
 
-#define PRODUCED 200000u
+#define PRODUCED_FULL 200000ul
+static unsigned long g_produced;
 static logring_t g_lr;
 
 static void *producer(void *arg) {
     (void)arg;
-    for (unsigned i = 0; i < PRODUCED; ++i)
-        logring_post(&g_lr, "n=%u", i);
+    for (unsigned long i = 0; i < g_produced; ++i)
+        logring_post(&g_lr, "n=%lu", i);
     return NULL;
 }
 
@@ -102,6 +104,7 @@ static void *producer(void *arg) {
 static MunitResult test_concurrent_accounting(const MunitParameter p[], void *f) {
     (void)p;
     (void)f;
+    g_produced = htn_test_iters(PRODUCED_FULL);
     munit_assert_int(logring_init(&g_lr, 1024), ==, 0);
 
     FILE *sink = fopen("/dev/null", "w");
@@ -113,13 +116,13 @@ static MunitResult test_concurrent_accounting(const MunitParameter p[], void *f)
     uint64_t written = 0;
     for (;;) {
         written += logring_drain(&g_lr, sink, 512);
-        if (written + logring_dropped(&g_lr) >= PRODUCED)
+        if (written + logring_dropped(&g_lr) >= g_produced)
             break;
     }
     pthread_join(th, NULL);
-    written += logring_drain(&g_lr, sink, PRODUCED);
+    written += logring_drain(&g_lr, sink, g_produced);
 
-    munit_assert_uint64(written + logring_dropped(&g_lr), ==, PRODUCED);
+    munit_assert_uint64(written + logring_dropped(&g_lr), ==, g_produced);
     fclose(sink);
     logring_free(&g_lr);
     return MUNIT_OK;

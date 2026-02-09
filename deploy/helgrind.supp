@@ -1,57 +1,112 @@
-# Helgrind does not model C11 relaxed atomics: every lock-free push/pop and
-# every relaxed metrics counter looks like an unsynchronised access to it.
-# Those paths are covered by ThreadSanitizer instead, which does understand
-# the memory model. Suppressing them here keeps the remaining Helgrind
-# output meaningful (pthread misuse, lock-order inversion) rather than
-# drowning it in known-good lock-free code.
+# Helgrind suppressions for the lock-free paths.
+#
+# Helgrind models pthreads, not the C11 memory model. It does not understand
+# that a release store to the ring's head and an acquire load of it establish
+# happens-before, so every publish/consume pair through the SPSC ring looks
+# like an unsynchronised access. The same goes for the relaxed-atomic metrics
+# counters, which are correct because each has exactly one writer.
+#
+# Those paths are covered by ThreadSanitizer instead, which does reason about
+# the memory model and reports them clean. Suppressing them here keeps the
+# remaining Helgrind output meaningful: pthread API misuse, lock-order
+# inversion, and races in code that is genuinely supposed to be synchronised.
+#
+# NOTE ON FORMAT: the "..." line is required. Helgrind matches "fun:" against
+# the TOP stack frame, and the top frame is almost never ours - it is strlen,
+# memcpy or memmove inside Valgrind's own preload library, called from libc,
+# called from us. Without "..." (match zero or more frames) these never fire.
 
 {
-   spsc-ring-relaxed-atomics
+   spsc-ring-publish-relaxed-atomics
    Helgrind:Race
+   ...
    fun:spsc_push
 }
 {
-   spsc-ring-relaxed-atomics-pop
+   spsc-ring-consume-relaxed-atomics
    Helgrind:Race
+   ...
    fun:spsc_pop
 }
 {
-   spsc-ring-relaxed-atomics-peek
+   spsc-ring-peek-relaxed-atomics
    Helgrind:Race
+   ...
    fun:spsc_peek
 }
 {
-   spsc-ring-relaxed-atomics-full
+   spsc-ring-full-relaxed-atomics
    Helgrind:Race
+   ...
    fun:spsc_full
 }
 {
-   logring-producer-slot
+   spsc-ring-commit-relaxed-atomics
    Helgrind:Race
+   ...
+   fun:spsc_commit
+}
+
+# The producer formats straight into its own preallocated slot (strftime and
+# vsnprintf write there); the consumer reads that slot through fputs. Slot
+# ownership is handed over by the ring's release/acquire pair, which Helgrind
+# cannot see.
+{
+   logring-producer-slot-write
+   Helgrind:Race
+   ...
    fun:logring_post
 }
 {
-   logring-consumer-slot
+   logring-consumer-slot-read
    Helgrind:Race
+   ...
    fun:logring_drain
 }
+
+# Single-writer relaxed-atomic counters and histograms.
 {
-   hdr-relaxed-counters
+   hdr-histogram-relaxed-record
    Helgrind:Race
+   ...
    fun:hdr_record
 }
 {
-   hdr-relaxed-merge
+   hdr-histogram-relaxed-merge
    Helgrind:Race
+   ...
    fun:hdr_merge
 }
 {
-   hdr-relaxed-percentile
+   hdr-histogram-relaxed-percentile
    Helgrind:Race
+   ...
    fun:hdr_percentile
 }
 {
-   worker-relaxed-metrics
+   hdr-histogram-relaxed-reset
    Helgrind:Race
-   fun:bump
+   ...
+   fun:hdr_reset
+}
+{
+   worker-metrics-relaxed-counters
+   Helgrind:Race
+   ...
+   fun:workers_snapshot
+}
+{
+   pool-in-use-gauge
+   Helgrind:Race
+   ...
+   fun:pool_in_use
+}
+
+# The drop counter is written by the producer and read by the consumer to
+# verify accounting; it is a relaxed atomic with a single writer.
+{
+   logring-dropped-counter
+   Helgrind:Race
+   ...
+   fun:logring_dropped
 }

@@ -28,6 +28,7 @@ bench/soak.csv
 .finalbench.sh
 .verify.sh
 .tsanreport.sh
+.verify2.sh
 
 # personal documents - never commit these to a public repo
 *.pdf

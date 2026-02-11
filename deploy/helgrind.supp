@@ -110,3 +110,33 @@
    ...
    fun:logring_dropped
 }
+
+# The admin thread's stop flag is an atomic_int written with a release store
+# by admin_stop (src/admin.c) and read with an acquire load by the admin
+# loop. That pair is the synchronisation; Helgrind reports it as a race in
+# both directions because it does not model C11 atomics. Same for the
+# readiness flag, written by admin_set_ready and read while serving /ready.
+{
+   admin-stop-flag-release-store
+   Helgrind:Race
+   ...
+   fun:admin_stop
+}
+{
+   admin-stop-flag-acquire-load
+   Helgrind:Race
+   ...
+   fun:admin_main
+}
+{
+   admin-ready-flag-store
+   Helgrind:Race
+   ...
+   fun:admin_set_ready
+}
+{
+   admin-ready-flag-load
+   Helgrind:Race
+   ...
+   fun:handle_conn
+}

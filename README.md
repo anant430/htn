@@ -4,7 +4,7 @@
 
 **A multithreaded, share-nothing epoll TCP server in C11. One worker per core, zero locks on the hot path, zero malloc in steady state.**
 
-[![CI](https://github.com/kksahu444/htn/actions/workflows/ci.yml/badge.svg)](https://github.com/kksahu444/htn/actions/workflows/ci.yml)
+[![CI](https://github.com/anant430/htn/actions/workflows/ci.yml/badge.svg)](https://github.com/anant430/htn/actions/workflows/ci.yml)
 [![C11](https://img.shields.io/badge/C-11-00599C?logo=c&logoColor=white)](CMakeLists.txt)
 [![Linux](https://img.shields.io/badge/Linux-epoll-FCC624?logo=linux&logoColor=black)](docs/architecture.md)
 [![CMake](https://img.shields.io/badge/CMake-3.20+-064F8C?logo=cmake&logoColor=white)](CMakeLists.txt)
@@ -84,7 +84,7 @@ Full walkthrough of the reasoning: **[docs/architecture.md](docs/architecture.md
 ## Quickstart
 
 ```bash
-git clone https://github.com/kksahu444/htn && cd htn
+git clone https://github.com/anant430/htn && cd htn
 
 ./scripts/build.sh Release
 ./build-release/htn 4                    # 4 workers · data :9100 · admin :9101
